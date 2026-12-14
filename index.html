@@ -476,7 +476,7 @@
 <script>
 /* ╔══════════════════════════════════════════════════════════════╗
    ║  ★ 여기에 Apps Script 웹 앱 주소를 붙여넣으세요 ★               ║
-   ║  예: 'https://script.google.com/macros/s/AKfy...../exec'      ║
+   ║  예: 'https://script.google.com/macros/s/AKfycbzf21BZZR2wnfR5BLabpEvbBZaXcHmryuG_w4tGoqdPgO_ta5dbu3EAbbpjn1j-4j24/exec'      ║
    ║  비워 두면 미리보기 모드로 작동합니다 (시트에 저장 안 됨)        ║
    ╚══════════════════════════════════════════════════════════════╝ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbzrgAui4akHedbh92-tHVyuEwpy3R9z1FcIsUETNJoSjlzChK_VlwwCSMdrBhJkVPbb/exec';
@@ -497,7 +497,8 @@ const CATS = ['자율(학급특색활동)','자율(상생정책마켓)','진로(
 const OPP = ['기초생활수급자','차상위계층','한부모가족','다자녀','국가보훈대상자','기타','해당 없음','잘 모르겠음'];
 const OPP_EXCL = ['해당 없음','잘 모르겠음'];
 const AFTER = ['A1','A2'];
-const AFTER_NOTE = '💡 더 깊은 이야기가 필요한 경우 방과후 상담을 추천합니다.';
+const AFTER_NOTE = '💡 더 깊은 이야기가 필요한 경우 방과후 상담을 추천합니다.<br>🕔 방과후 상담은 선생님이 초과근무하는 날에만 가능해요. 일정이 바뀔 수 있으니 <b>예약 후 담임선생님과 꼭 다시 확인</b>해 주세요.';
+const AFTER_CHECK = '🕔 방과후 상담은 선생님 초과근무일에만 가능해요. 담임선생님과 꼭 다시 확인해 주세요.';
 const MAX_ACT = 10;
 const isGrade = (s, max = 5) => /^\d(\.\d{1,2})?$/.test(String(s).trim()) && +s >= 1 && +s <= max; // 내 내신 5등급제, 입결 9등급제
 const fmtDate = k => { const d = parse(k); return `${d.getMonth() + 1}월 ${d.getDate()}일(${DOW[d.getDay()]})`; };
@@ -531,10 +532,10 @@ const paintMascots = (root = document) => $$('[data-mascot]', root).forEach(el =
 
 /* ═════════ 미리보기용 가짜 서버 (실제 배포 시에는 Code.gs가 대신함) ═════════ */
 const MOCK = (() => {
-  const WS = {1:['P1','P2','P3','A1','A2'],2:['P2','P3'],3:['P1','P2','P3','A1','A2'],4:['P1','P5','P6'],5:['P1','P2','P3']};
-  const LB = {P1:'1교시 쉬는 시간',P2:'2교시 쉬는 시간',P3:'3교시 쉬는 시간',P5:'5교시 쉬는 시간',P6:'6교시 쉬는 시간',A1:'방과후1 (17:00~17:30)',A2:'방과후2 (17:30~18:00)'};
+  const WS = {1:['P1','P2','P3','A1','A2'],2:['P2','P3','A1','A2'],3:['P1','P2','P3','A1','A2'],4:['P1','P5','P6'],5:['P1','P2','P3']};
+  const LB = {P1:'1교시 쉬는 시간',P2:'2교시 쉬는 시간',P3:'3교시 쉬는 시간',P5:'5교시 쉬는 시간',P6:'6교시 쉬는 시간',A1:'방과후1 (17:00~17:30) (선생님과 추후 확정 필요)',A2:'방과후2 (17:30~18:00) (선생님과 추후 확정 필요)'};
   const ORDER = ['P1','P2','P3','P5','P6','A1','A2'];
-  const conf = { start: '2026-11-02', end: '2026-11-30', excluded: [], allowToday: false, maxPerStudent: 1 };
+  const conf = { start: '2026-11-02', end: '2026-12-31', excluded: ['2026-12-25'], allowToday: false, maxPerStudent: 1 };
   const stamp = () => { const d = new Date(); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const users = [{ sid: '10101', name: '예시학생', pw: '1234', joined: stamp() }];
   const bookings = [], sess = {};
@@ -709,6 +710,7 @@ function renderMy() {
         <span class="chip">예약 확정</span>
         <h3 style="margin:10px 0 6px">${esc(b.dayName ? fmtDate(b.date) : b.date)}</h3>
         <div class="when">${esc(b.slotLabel)}</div>
+        ${AFTER.includes(b.slotId) ? `<p class="notice" style="margin:0 0 12px">${AFTER_CHECK}</p>` : ''}
         <p class="bk-meta">제출 ${esc(b.submitted)}${b.updated && b.updated !== b.submitted ? ` · 수정 ${esc(b.updated)}` : ''}</p>
         <div class="bk-actions">
           <button class="btn soft" data-edit="${esc(b.id)}">요청서 보기 · 수정</button>
@@ -758,7 +760,8 @@ function show(n) {
   if (n === 2) {
     const edit = S.mode === 'edit';
     $('#pickedText').textContent = `📅 ${fmtDate(S.date)} · ${S.init.slotLabels[S.slot]}`;
-    $('#pickedNote').textContent = edit ? '요청서 수정 중이에요 (시간 변경은 예약 취소 후 다시 예약)' : '제출해야 예약이 확정돼요';
+    $('#pickedNote').textContent = edit ? '요청서 수정 중이에요 (시간 변경은 예약 취소 후 다시 예약)'
+      : AFTER.includes(S.slot) ? '방과후는 담임선생님과 꼭 다시 확인해 주세요' : '제출해야 예약이 확정돼요';
     $('#meInfo').innerHTML = `<span>🧅</span><b>${esc(S.user.sid)} ${esc(S.user.name)}</b><small>회원 정보로 자동 입력돼요</small>`;
     $('#back').textContent = edit ? '돌아가기' : '시간 변경';
     $('#submitBtn').textContent = edit ? '수정 내용 저장' : '제출하고 예약 확정';
@@ -986,7 +989,8 @@ function renderDone(p) {
   $('#doneBox').innerHTML = `
     <div class="done-top"><span class="mascot" data-mascot></span><h2>상담 예약이 확정되었어요!</h2>
       <div class="when">${fmtDate(S.date)} · ${esc(S.init.slotLabels[S.slot])}</div>
-      <p class="hint" style="margin-top:4px">시간에 맞춰 상담실로 와 주세요. 요청서는 '내 예약'에서 언제든 수정할 수 있어요.</p></div>
+      <p class="hint" style="margin-top:4px">시간에 맞춰 상담실로 와 주세요. 요청서는 '내 예약'에서 언제든 수정할 수 있어요.</p>
+      ${AFTER.includes(S.slot) ? `<p class="notice" style="text-align:left">${AFTER_CHECK}</p>` : ''}</div>
     <hr class="dash">
     <dl>
       <dt>학번 · 이름</dt><dd>${esc(S.user.sid)} ${esc(S.user.name)}</dd>
